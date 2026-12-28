@@ -149,7 +149,7 @@ static void games() {
 
 // Patch levels without a known copy of the program: fixed addresses, always player 0
 static void oldPatchLevels() {
-    const struct { const char* version; uint32_t pointer, total; } known[] = {{"1.2.2619", 0x1160458, 0x7C58}, {"2.0.5008", 0x12ABE30, 0x7C78}};
+    const struct { const char* version; uint32_t pointer, total; } known[] = {{"1.02.2619", 0x1160458, 0x7C58}, {"2.00.5008", 0x12ABE30, 0x7C78}};
     for (const auto& k : known) {
         FakeGame game(false);
         game.regions[game.base].assign(0x1000000, 0);       // no known code at all
@@ -167,12 +167,12 @@ static void oldPatchLevels() {
 static void texts() {
     Snapshot s;
     s.status = Status::Ok;
-    s.game = "Anno 1404 Venedig 2.1.5010";
+    s.game = "Anno 1404 Venedig 2.01.5010";
     const int numbers[] = {1405, 320, 2065, 2996, 2560, 810, 0};
     std::copy(numbers, numbers + 7, s.residents);
     check("clipboard text is the one the website imports",
           clipboardText(s) == "bettler.1405:bauern.320:buerger.2065:patrizier.2996:adlige.2560:nomaden.810:gesandte.0");
-    check("json with numbers", json(s) == "{\"game\":\"Anno 1404 Venedig 2.1.5010\",\"bettler\":1405,\"bauern\":320,\"buerger\":2065,"
+    check("json with numbers", json(s) == "{\"game\":\"Anno 1404 Venedig 2.01.5010\",\"bettler\":1405,\"bauern\":320,\"buerger\":2065,"
                                           "\"patrizier\":2996,\"adlige\":2560,\"nomaden\":810,\"gesandte\":0}");
     const std::pair<Status, const char*> errors[] = {{Status::GameNotRunning, "game_not_running"}, {Status::AccessDenied, "access_denied"},
                                                      {Status::UnsupportedVersion, "unsupported_version"}, {Status::NoSavegame, "no_savegame"}};

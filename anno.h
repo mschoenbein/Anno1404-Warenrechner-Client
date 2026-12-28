@@ -32,7 +32,7 @@ const Level LEVELS[] = {{"bettler", 2}, {"bauern", 7}, {"buerger", 8}, {"patrizi
 
 struct Snapshot {
     Status status = Status::GameNotRunning;
-    std::string game;       // "Anno 1404 Venedig 2.1.5010", empty without a game
+    std::string game;       // "Anno 1404 Venedig 2.01.5010", empty without a game
     int residents[7] = {};  // in the order of LEVELS
 };
 
@@ -57,7 +57,7 @@ inline int64_t findOnce(const std::vector<uint8_t>& code, const char* pattern) {
 }
 
 // Looks for the places in the program code that use the numbers, because the addresses differ between the versions.
-// "base" is where the program was loaded, "version" its file version, for example "2.1.5010".
+// "base" is where the program was loaded, "version" its file version, for example "2.01.5010".
 inline bool findLayout(const Read& read, uint64_t base, const std::string& version, Layout& at) {
     uint32_t pe = 0, size = 0, address = 0;
     uint16_t machine = 0, optionalHeader = 0;
@@ -87,8 +87,8 @@ inline bool findLayout(const Read& read, uint64_t base, const std::string& versi
     }
 
     // Old patch levels, no copy of these programs was at hand: addresses of the clients 0.3 and 0.4.1, which only knew the first player
-    if (version == "1.2.2619") { at = {0x1160458, 0, 0, 0x7C58, 4}; return true; }
-    if (version == "2.0.5008") { at = {0x12ABE30, 0, 0, 0x7C78, 4}; return true; }
+    if (version == "1.02.2619") { at = {0x1160458, 0, 0, 0x7C58, 4}; return true; }
+    if (version == "2.00.5008") { at = {0x12ABE30, 0, 0, 0x7C78, 4}; return true; }
     return false;
 }
 

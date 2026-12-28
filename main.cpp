@@ -1,6 +1,4 @@
 // The window and the local web server for the website. Finding the numbers in the game is up to anno.h.
-#define UNICODE
-#define _UNICODE
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 
@@ -34,15 +32,16 @@ const wchar_t* say(const wchar_t* german, const wchar_t* english) {
     return isGerman ? german : english;
 }
 
-// "2.1.5010" out of the properties of a program file
+// "2.01.5010" out of the properties of a program file, written like in the game
 std::string fileVersion(const wchar_t* path) {
     std::vector<BYTE> data(GetFileVersionInfoSizeW(path, nullptr));
     VS_FIXEDFILEINFO* info = nullptr;
     UINT size = 0;
     if (data.empty() || !GetFileVersionInfoW(path, 0, DWORD(data.size()), data.data()) ||
         !VerQueryValueW(data.data(), L"\\", reinterpret_cast<void**>(&info), &size)) return "";
-    return std::to_string(HIWORD(info->dwFileVersionMS)) + "." + std::to_string(LOWORD(info->dwFileVersionMS)) + "." +
-           std::to_string(HIWORD(info->dwFileVersionLS));
+    char text[24];
+    snprintf(text, sizeof text, "%d.%02d.%d", HIWORD(info->dwFileVersionMS), LOWORD(info->dwFileVersionMS), HIWORD(info->dwFileVersionLS));
+    return text;
 }
 
 Read memoryOf(HANDLE process) {
