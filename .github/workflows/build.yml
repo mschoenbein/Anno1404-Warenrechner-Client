@@ -18,6 +18,9 @@ jobs:
       - uses: microsoft/setup-msbuild@v3
       - name: Build
         run: msbuild "Warenrechner Client Venedig History Edition.sln" /m /p:Configuration=Release /p:Platform=x64
+      - name: Test the program
+        shell: pwsh
+        run: ./test.ps1 x64/Release/Anno1404WarenrechnerClient.exe
       - uses: actions/upload-artifact@v7
         with:
           name: Anno1404WarenrechnerClient

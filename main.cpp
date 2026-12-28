@@ -124,7 +124,8 @@ SOCKET listenLocally() {
 }
 
 void answer(SOCKET browser) {
-    const DWORD timeout = 2000;     // milliseconds, browsers also open connections they never use
+    // Browsers connect first, then ask the user for permission and only then send the request
+    const DWORD timeout = 120000;   // milliseconds
     setsockopt(browser, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof timeout);
     std::string request;
     char part[1024];
