@@ -175,7 +175,8 @@ std::wstring describe(const Snapshot& s, bool serving) {
     case Status::UnsupportedVersion:
         return game + say(L"\r\n\r\nDiese Version wird nicht unterstützt.", L"\r\n\r\nThis version is not supported.");
     case Status::NoSavegame:
-        return game + say(L"\r\n\r\nLade einen Spielstand oder beginne ein neues Spiel.", L"\r\n\r\nLoad a savegame or start a new game.");
+        return game + say(L"\r\n\r\nEs gibt noch keine Einwohner. Lade einen Spielstand oder beginne ein neues Spiel.",
+                          L"\r\n\r\nThere are no inhabitants yet. Load a savegame or start a new game.");
     case Status::Ok:
         break;
     }

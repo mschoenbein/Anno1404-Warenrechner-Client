@@ -111,6 +111,7 @@ inline Status readResidents(const Read& read, const Layout& at, int (&residents)
         for (int row = 1; row < 12; row++) sum += table[row][player];
         // The game changed the numbers or loaded another savegame right now, or this is not the table
         if (sum != table[0][player] || loaded() != now) continue;
+        if (!sum) return Status::NoSavegame;    // the table is empty while the game loads a savegame, 14 s with a big one
         for (int i = 0; i < 7; i++) residents[i] = int(table[LEVELS[i].number + 1][player]);
         return Status::Ok;
     }

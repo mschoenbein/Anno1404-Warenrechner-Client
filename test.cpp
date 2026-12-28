@@ -119,6 +119,7 @@ static void games() {
     for (bool x64 : {false, true}) {
         const std::string bits = x64 ? "64 bit: " : "32 bit: ";
         FakeGame game(x64);
+        check(bits + "only zeros mean that the game is still loading", game.snapshot().status == Status::NoSavegame);
         game.loadSavegame(0);
         check(bits + "reads all seven levels", equal(game.snapshot(), {823, 4926, 1110, 1675, 1520, 465, 1225}));
         game.loadSavegame(1);
