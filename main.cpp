@@ -170,8 +170,8 @@ std::wstring describe(const Snapshot& s, bool serving) {
         return say(L"Anno 1404 läuft nicht.\r\n\r\nStarte das Spiel und lade einen Spielstand.",
                    L"Anno 1404 is not running.\r\n\r\nStart the game and load a savegame.");
     case Status::AccessDenied:
-        return say(L"Anno 1404 läuft als Administrator.\r\n\r\nStarte auch dieses Programm als Administrator.",
-                   L"Anno 1404 is running as administrator.\r\n\r\nPlease run this program as administrator, too.");
+        return say(L"Anno 1404 läuft als Administrator.\r\n\r\nSchließe dieses Programm und starte es auch als Administrator.",
+                   L"Anno 1404 is running as administrator.\r\n\r\nClose this program and run it as administrator, too.");
     case Status::UnsupportedVersion:
         return game + say(L"\r\n\r\nDiese Version wird nicht unterstützt.", L"\r\n\r\nThis version is not supported.");
     case Status::NoSavegame:
