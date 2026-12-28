@@ -1,317 +1,285 @@
+// The window and the local web server for the website. Finding the numbers in the game is up to anno.h.
 #define UNICODE
 #define _UNICODE
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
 
+#include <winsock2.h>
 #include <windows.h>
 #include <tlhelp32.h>
-#include <iostream>
-#include <cstdint>
-#include <algorithm>
-#include <vector>
-#include <string>
-#include <sstream>
 
-// Global variables
-const std::wstring windowTitle = L"ANNO 1404 Venedig";
-const std::wstring processName = L"Anno1404Addon.exe";
-const uintptr_t offset = 0x02099B08;
+#include <mutex>
+#include <thread>
 
-// Function prototypes
-DWORD GetProcessID(const std::wstring& windowTitle);
-uintptr_t GetModuleBaseAddress(DWORD pid, const std::wstring& moduleName);
-void CopyToClipboard(const std::string& text, HWND hwndOwner);
-LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+#include "anno.h"
 
-// Entry point
-int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR, int nCmdShow) {
-    const wchar_t CLASS_NAME[] = L"MemoryReaderWindowClass";
+#pragma comment(lib, "ws2_32")
+#pragma comment(lib, "version")
+#pragma comment(linker, "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' " \
+                        "processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
-    // Register the window class.
-    WNDCLASSW wc = {};
-    wc.lpfnWndProc = WndProc;
-    wc.hInstance = hInstance;
-    wc.lpszClassName = CLASS_NAME;
-    wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
+const wchar_t CLASS_NAME[] = L"Anno1404WarenrechnerClient";
+const u_short PORT = 14041;     // the website knows it, too
+const UINT_PTR REFRESH = 1, COPIED = 2;     // timers
 
-    RegisterClassW(&wc);
+const struct { const wchar_t* program; const char* name; } GAMES[] = {
+    {L"Anno1404Addon.exe", "Anno 1404 Venedig History Edition"},
+    {L"Anno1404.exe", "Anno 1404 History Edition"},
+    {L"Addon.exe", "Anno 1404 Venedig"},
+    {L"Anno4.exe", "Anno 1404"},
+};
 
-    // Define the window style without the resize options
-    DWORD windowStyle = WS_OVERLAPPEDWINDOW & ~WS_THICKFRAME & ~WS_MAXIMIZEBOX;
-
-    // Create the window.
-    HWND hwnd = CreateWindowExW(
-        0,                              // Optional window styles.
-        CLASS_NAME,                     // Window class
-        L"Anno 1404 Venedig Warenrechner Client",  // Window text
-        windowStyle,                    // Window style
-        CW_USEDEFAULT, CW_USEDEFAULT, 500, 400,    // Size and position
-        NULL,       // Parent window    
-        NULL,       // Menu
-        hInstance,  // Instance handle
-        NULL        // Additional application data
-    );
-
-
-    if (!hwnd) {
-        MessageBoxW(NULL, L"Failed to create window.", L"Error", MB_ICONERROR);
-        return 0;
-    }
-
-    ShowWindow(hwnd, nCmdShow);
-
-    // Run the message loop.
-    MSG msg = {};
-    while (GetMessageW(&msg, NULL, 0, 0)) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-    }
-
-    return 0;
+const wchar_t* say(const wchar_t* german, const wchar_t* english) {
+    static const bool isGerman = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN;
+    return isGerman ? german : english;
 }
 
-// Function implementations
-DWORD GetProcessID(const std::wstring& windowTitle) {
-    HWND hwnd = FindWindowW(NULL, windowTitle.c_str());
-    if (!hwnd) {
-        return 0;
-    }
-    DWORD pid;
-    GetWindowThreadProcessId(hwnd, &pid);
-    return pid;
+// "2.1.5010" out of the properties of a program file
+std::string fileVersion(const wchar_t* path) {
+    std::vector<BYTE> data(GetFileVersionInfoSizeW(path, nullptr));
+    VS_FIXEDFILEINFO* info = nullptr;
+    UINT size = 0;
+    if (data.empty() || !GetFileVersionInfoW(path, 0, DWORD(data.size()), data.data()) ||
+        !VerQueryValueW(data.data(), L"\\", reinterpret_cast<void**>(&info), &size)) return "";
+    return std::to_string(HIWORD(info->dwFileVersionMS)) + "." + std::to_string(LOWORD(info->dwFileVersionMS)) + "." +
+           std::to_string(HIWORD(info->dwFileVersionLS));
 }
 
-uintptr_t GetModuleBaseAddress(DWORD pid, const std::wstring& moduleName) {
-    uintptr_t baseAddress = 0;
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid);
-    if (snapshot != INVALID_HANDLE_VALUE) {
-        MODULEENTRY32W me;
-        me.dwSize = sizeof(MODULEENTRY32W);
-        if (Module32FirstW(snapshot, &me)) {
-            do {
-                // Compare module names case-insensitively
-                std::wstring moduleNameLower = moduleName;
-                std::wstring szModuleLower = me.szModule;
-                std::transform(moduleNameLower.begin(), moduleNameLower.end(), moduleNameLower.begin(), ::towlower);
-                std::transform(szModuleLower.begin(), szModuleLower.end(), szModuleLower.begin(), ::towlower);
+Read memoryOf(HANDLE process) {
+    return [process](uint64_t address, void* to, size_t size) {
+        SIZE_T done = 0;
+        return ReadProcessMemory(process, reinterpret_cast<const void*>(address), to, size, &done) && done == size;
+    };
+}
 
-                if (moduleNameLower == szModuleLower) {
-                    baseAddress = reinterpret_cast<uintptr_t>(me.modBaseAddr);
-                    break;
-                }
-            } while (Module32NextW(snapshot, &me));
+// Opens the first running game that has a known layout. Only asks for the right to read.
+Status openGame(HANDLE& process, std::string& name, Layout& layout) {
+    Status status = Status::GameNotRunning;
+    const HANDLE processes = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W entry = {};
+    entry.dwSize = sizeof entry;
+    for (BOOL more = Process32FirstW(processes, &entry); more && !process; more = Process32NextW(processes, &entry)) {
+        for (const auto& game : GAMES) {
+            if (_wcsicmp(entry.szExeFile, game.program) != 0) continue;
+            process = OpenProcess(PROCESS_VM_READ | SYNCHRONIZE, FALSE, entry.th32ProcessID);
+            if (!process) {
+                status = Status::AccessDenied;
+                break;
+            }
+            MODULEENTRY32W program = {};
+            program.dwSize = sizeof program;
+            const HANDLE modules = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, entry.th32ProcessID);
+            Module32FirstW(modules, &program);
+            CloseHandle(modules);
+            const std::string version = fileVersion(program.szExePath);
+            name = game.name + (" " + version);
+            status = Status::Ok;
+            if (!findLayout(memoryOf(process), reinterpret_cast<uint64_t>(program.modBaseAddr), version, layout)) {
+                status = Status::UnsupportedVersion;
+                CloseHandle(process);
+                process = nullptr;
+            }
+            break;
         }
-        CloseHandle(snapshot);
     }
-    return baseAddress;
+    CloseHandle(processes);
+    return status;
 }
 
-void CopyToClipboard(const std::string& text, HWND hwndOwner) {
-    // Open the clipboard
-    if (!OpenClipboard(hwndOwner)) {
-        MessageBoxW(hwndOwner, L"Failed to open clipboard.", L"Error", MB_ICONERROR);
-        return;
-    }
+// Used by the window and by the server
+Snapshot readGame() {
+    static std::mutex busy;
+    static HANDLE process = nullptr;
+    static std::string name;
+    static Layout layout;
 
-    // Empty the clipboard
-    if (!EmptyClipboard()) {
-        MessageBoxW(hwndOwner, L"Failed to empty clipboard.", L"Error", MB_ICONERROR);
-        CloseClipboard();
-        return;
+    const std::lock_guard<std::mutex> lock(busy);
+    if (process && WaitForSingleObject(process, 0) != WAIT_TIMEOUT) {   // the game has ended
+        CloseHandle(process);
+        process = nullptr;
     }
-
-    // Allocate global memory for the text
-    HGLOBAL hGlob = GlobalAlloc(GMEM_MOVEABLE, text.size() + 1);
-    if (!hGlob) {
-        MessageBoxW(hwndOwner, L"Failed to allocate global memory.", L"Error", MB_ICONERROR);
-        CloseClipboard();
-        return;
+    Snapshot result;
+    if (!process) {
+        name.clear();
+        result.status = openGame(process, name, layout);
     }
+    if (process) result.status = readResidents(memoryOf(process), layout, result.residents);
+    result.game = name;
+    return result;
+}
 
-    // Lock the global memory and copy the text
-    void* pGlobMem = GlobalLock(hGlob);
-    if (!pGlobMem) {
-        MessageBoxW(hwndOwner, L"Failed to lock global memory.", L"Error", MB_ICONERROR);
-        GlobalFree(hGlob);
-        CloseClipboard();
-        return;
+// Waits for the website, only reachable from this computer. INVALID_SOCKET if another program uses the port.
+SOCKET listenLocally() {
+    WSADATA data;
+    WSAStartup(MAKEWORD(2, 2), &data);
+    const SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    const BOOL yes = TRUE;
+    setsockopt(listener, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&yes), sizeof yes);
+    sockaddr_in address = {};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(PORT);
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (bind(listener, reinterpret_cast<const sockaddr*>(&address), sizeof address) == 0 && listen(listener, SOMAXCONN) == 0) return listener;
+    closesocket(listener);
+    return INVALID_SOCKET;
+}
+
+void answer(SOCKET browser) {
+    const DWORD timeout = 2000;     // milliseconds, browsers also open connections they never use
+    setsockopt(browser, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof timeout);
+    std::string request;
+    char part[1024];
+    while (request.size() < 16384 && request.find("\r\n\r\n") == std::string::npos) {
+        const int size = recv(browser, part, sizeof part, 0);
+        if (size <= 0) break;
+        request.append(part, size_t(size));
     }
-    memcpy(pGlobMem, text.c_str(), text.size() + 1);
-    GlobalUnlock(hGlob);
-
-    // Set the clipboard data
-    if (!SetClipboardData(CF_TEXT, hGlob)) {
-        MessageBoxW(hwndOwner, L"Failed to set clipboard data.", L"Error", MB_ICONERROR);
-        GlobalFree(hGlob);
-        CloseClipboard();
-        return;
+    if (request.find("\r\n\r\n") != std::string::npos) {
+        const std::string response = respond(request, readGame);
+        send(browser, response.data(), int(response.size()), 0);
     }
+    closesocket(browser);
+}
 
-    // Close the clipboard
+void serve(SOCKET listener) {
+    for (;;) {
+        const SOCKET browser = accept(listener, nullptr, nullptr);
+        if (browser == INVALID_SOCKET) Sleep(100);
+        else std::thread(answer, browser).detach();
+    }
+}
+
+bool copyToClipboard(HWND window, const std::string& text) {
+    if (!OpenClipboard(window)) return false;
+    EmptyClipboard();
+    bool copied = false;
+    if (const HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, text.size() + 1)) {
+        memcpy(GlobalLock(memory), text.c_str(), text.size() + 1);
+        GlobalUnlock(memory);
+        copied = SetClipboardData(CF_TEXT, memory) != nullptr;     // Windows owns the memory from now on
+        if (!copied) GlobalFree(memory);
+    }
     CloseClipboard();
-
-    // The clipboard now owns the global memory, so we don't free it
-    //MessageBoxW(hwndOwner, L"Text copied to clipboard successfully.", L"Success", MB_ICONINFORMATION);
+    return copied;
 }
 
-// Window procedure
-LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    static HWND hButton;
-    static HWND hEdit;
-    static int iteration = 1;
-
-    switch (msg) {
-    case WM_CREATE: {
-        // Create a button
-        hButton = CreateWindowW(
-            L"BUTTON",  // Predefined class; Unicode assumed
-            L"Bewohner auslesen und in die Zwischenablage kopieren",      // Button text
-            WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,  // Styles
-            20,         // x position
-            20,         // y position
-            440,        // Button width
-            30,        // Button height
-            hwnd,       // Parent window
-            (HMENU)1,   // Control identifier
-            (HINSTANCE)GetWindowLongPtrW(hwnd, GWLP_HINSTANCE),
-            NULL);      // Pointer not needed.
-
-        // Create an edit control
-        hEdit = CreateWindowExW(
-            WS_EX_CLIENTEDGE,
-            L"EDIT",
-            NULL,
-            WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_LEFT | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY,
-            20,
-            60,
-            440,
-            280,
-            hwnd,
-            (HMENU)2,
-            GetModuleHandleW(NULL),
-            NULL);
-    }
-                  break;
-
-    case WM_COMMAND:
-        if (LOWORD(wParam) == 1) {  // Button clicked
-            // Disable the button to prevent multiple clicks
-            EnableWindow(hButton, FALSE);
-
-            // Perform the memory reading and copying operation
-            std::wstringstream wss;
-            std::stringstream ss;
-
-            // Get the Process ID
-            DWORD pid = GetProcessID(windowTitle);
-            if (pid == 0) {
-                MessageBoxW(hwnd, L"Failed to get Process ID.", L"Error", MB_ICONERROR);
-                EnableWindow(hButton, TRUE);
-                break;
-            }
-            else {
-                wss << L"Process ID: " << pid << L"\r\n";
-            }
-
-            // Open the Process
-            HANDLE hProcess = OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_INFORMATION, FALSE, pid);
-            if (!hProcess) {
-                std::wstring errMsg = L"Failed to open process. Error code: " + std::to_wstring(GetLastError());
-                MessageBoxW(hwnd, errMsg.c_str(), L"Error", MB_ICONERROR);
-                EnableWindow(hButton, TRUE);
-                break;
-            }
-
-            // Get the Base Address
-            uintptr_t baseAddress = GetModuleBaseAddress(pid, processName);
-            if (baseAddress == 0) {
-                MessageBoxW(hwnd, L"Failed to get module base address.", L"Error", MB_ICONERROR);
-                CloseHandle(hProcess);
-                EnableWindow(hButton, TRUE);
-                break;
-            }
-            else {
-                wss << L"Base Address: 0x" << std::hex << baseAddress << std::dec << L"\r\n";
-            }
-
-            // Step 1: Calculate the initial Target Address
-            uintptr_t initialAddress = baseAddress + offset;
-
-            wss << L"\r\nReading iteration " << iteration << L":\r\n\r\n";
-
-            // Step 2: Read a pointer from the initial Target Address
-            uintptr_t intermediateAddress = 0;
-            SIZE_T bytesRead = 0;
-            if (ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(initialAddress), &intermediateAddress, sizeof(intermediateAddress), &bytesRead) && bytesRead == sizeof(intermediateAddress)) {
-                //wss << L"Intermediate Address read from 0x" << std::hex << initialAddress << L": 0x" << intermediateAddress << std::dec << L"\r\n";
-
-                // Define the list of additional offsets and names
-                struct OffsetInfo {
-                    uintptr_t offset;
-                    std::string name;
-                };
-                std::vector<OffsetInfo> offsets = {
-                    {0x8E4, "bettler"},
-                    {0x984, "bauern"},
-                    {0x9A4, "buerger"},
-                    {0x9C4, "patrizier"},
-                    {0x9E4, "adlige"},
-                    {0x924, "nomaden"},
-                    {0x944, "gesandte"}
-                };
-
-                // String stream to build the combined string
-                std::ostringstream oss;
-
-                // Read the values for each offset
-                for (const auto& info : offsets) {
-                    uintptr_t finalAddress = intermediateAddress + info.offset;
-                    uint32_t value = 0;
-                    if (ReadProcessMemory(hProcess, reinterpret_cast<LPCVOID>(finalAddress), &value, sizeof(value), &bytesRead) && bytesRead == sizeof(value)) {
-                        // Ensure the output is in decimal
-                        wss << info.name.c_str() << L": " << std::dec << value << L"\r\n";
-
-                        // Append the value to the string stream in the desired format
-                        oss << info.name << "." << value << ":";
-                    }
-                    else {
-                        wss << L"Failed to read memory at address 0x" << std::hex << finalAddress << L" for " << info.name.c_str() << L". Error code: " << GetLastError() << std::dec << L"\r\n";
-                    }
-                }
-
-                // Remove the trailing colon, if any
-                std::string combinedString = oss.str();
-                if (!combinedString.empty() && combinedString.back() == ':') {
-                    combinedString.pop_back();
-                }
-
-                // Display the combined string
-                //wss << L"Combined String: " << combinedString.c_str() << L"\r\n";
-
-                // Copy the combined string to the clipboard
-                CopyToClipboard(combinedString, hwnd);
-
-                ++iteration;
-            }
-            else {
-                wss << L"Failed to read pointer from initial target address. Error code: " << GetLastError() << L"\r\n";
-            }
-
-            // Close the process handle
-            CloseHandle(hProcess);
-
-            // Set the text in the edit control
-            SetWindowTextW(hEdit, wss.str().c_str());
-
-            // Re-enable the button
-            EnableWindow(hButton, TRUE);
-        }
+std::wstring describe(const Snapshot& s, bool serving) {
+    const std::wstring game(s.game.begin(), s.game.end());
+    switch (s.status) {
+    case Status::GameNotRunning:
+        return say(L"Anno 1404 läuft nicht.\r\n\r\nStarte das Spiel und lade einen Spielstand.",
+                   L"Anno 1404 is not running.\r\n\r\nStart the game and load a savegame.");
+    case Status::AccessDenied:
+        return say(L"Anno 1404 läuft als Administrator.\r\n\r\nStarte auch dieses Programm als Administrator.",
+                   L"Anno 1404 is running as administrator.\r\n\r\nPlease run this program as administrator, too.");
+    case Status::UnsupportedVersion:
+        return game + say(L"\r\n\r\nDiese Version wird nicht unterstützt.", L"\r\n\r\nThis version is not supported.");
+    case Status::NoSavegame:
+        return game + say(L"\r\n\r\nLade einen Spielstand oder beginne ein neues Spiel.", L"\r\n\r\nLoad a savegame or start a new game.");
+    case Status::Ok:
         break;
+    }
+    const wchar_t* names[] = {say(L"Bettler", L"Beggars"), say(L"Bauern", L"Peasants"), say(L"Bürger", L"Citizens"), say(L"Patrizier", L"Patricians"),
+                              say(L"Adlige", L"Noblemen"), say(L"Nomaden", L"Nomads"), say(L"Gesandte", L"Envoys")};
+    std::wstring text = game + L"\r\n\r\n";
+    for (int i = 0; i < 7; i++) text += std::wstring(names[i]) + L":\t" + std::to_wstring(s.residents[i]) + L"\r\n";
+    return text + (serving ? say(L"\r\nanno1404-rechner.de kann diese Zahlen jetzt abrufen.", L"\r\nanno1404-rechner.de can fetch these numbers now.")
+                           : say(L"\r\nPort 14041 ist belegt, anno1404-rechner.de kann diese Zahlen nicht abrufen. Kopieren geht trotzdem.",
+                                 L"\r\nPort 14041 is in use, so anno1404-rechner.de cannot fetch these numbers. Copying still works."));
+}
 
+LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    static HWND button, text;
+    static bool serving;
+    static Snapshot latest;
+    static std::wstring shown;
+    const wchar_t* copyLabel = say(L"Bewohner in die Zwischenablage kopieren", L"Copy the numbers to the clipboard");
+
+    switch (message) {
+    case WM_CREATE: {
+        const HDC screen = GetDC(nullptr);
+        const int dpi = GetDeviceCaps(screen, LOGPIXELSY);
+        ReleaseDC(nullptr, screen);
+        const auto px = [dpi](int size) { return MulDiv(size, dpi, 96); };
+        SetWindowPos(window, nullptr, 0, 0, px(460), px(330), SWP_NOMOVE | SWP_NOZORDER);
+        RECT area;
+        GetClientRect(window, &area);
+        const int gap = px(16), width = area.right - 2 * gap;
+        button = CreateWindowExW(0, L"BUTTON", copyLabel, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+                                 gap, gap, width, px(32), window, reinterpret_cast<HMENU>(IDOK), nullptr, nullptr);
+        text = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", nullptr, WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_MULTILINE | ES_READONLY,
+                               gap, gap + px(44), width, area.bottom - 2 * gap - px(44), window, nullptr, nullptr, nullptr);
+        NONCLIENTMETRICSW metrics = {};
+        metrics.cbSize = sizeof metrics;
+        SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof metrics, &metrics, 0);
+        const HFONT font = CreateFontIndirectW(&metrics.lfMessageFont);
+        for (const HWND control : {button, text}) SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+
+        const UINT column = 60;
+        SendMessageW(text, EM_SETTABSTOPS, 1, reinterpret_cast<LPARAM>(&column));
+
+        const SOCKET listener = listenLocally();
+        serving = listener != INVALID_SOCKET;
+        if (serving) std::thread(serve, listener).detach();
+        SetTimer(window, REFRESH, 1000, nullptr);
+        SendMessageW(window, WM_TIMER, REFRESH, 0);
+        return 0;
+    }
+    case WM_TIMER:
+        if (wParam == COPIED) {
+            KillTimer(window, COPIED);
+            SetWindowTextW(button, copyLabel);
+            return 0;
+        }
+        latest = readGame();
+        EnableWindow(button, latest.status == Status::Ok);
+        if (const std::wstring now = describe(latest, serving); now != shown) {
+            shown = now;
+            SetWindowTextW(text, shown.c_str());
+        }
+        return 0;
+    case WM_COMMAND:
+        if (LOWORD(wParam) == IDOK && latest.status == Status::Ok) {
+            SetWindowTextW(button, copyToClipboard(window, clipboardText(latest)) ? say(L"Kopiert", L"Copied")
+                                                                                  : say(L"Zwischenablage belegt, bitte noch einmal", L"Clipboard is busy, please try again"));
+            SetTimer(window, COPIED, 1500, nullptr);
+        }
+        return 0;
+    case WM_SETFOCUS:
+        SetFocus(button);
+        return 0;
     case WM_DESTROY:
         PostQuitMessage(0);
-        break;
-
-    default:
-        return DefWindowProcW(hwnd, msg, wParam, lParam);
+        return 0;
     }
-    return 0;
+    return DefWindowProcW(window, message, wParam, lParam);
+}
+
+int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int show) {
+    CreateMutexW(nullptr, FALSE, CLASS_NAME);
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {   // started twice: show the first one
+        const HWND first = FindWindowW(CLASS_NAME, nullptr);
+        ShowWindow(first, SW_RESTORE);
+        SetForegroundWindow(first);
+        return 0;
+    }
+
+    WNDCLASSW type = {};
+    type.lpfnWndProc = WndProc;
+    type.hInstance = instance;
+    type.lpszClassName = CLASS_NAME;
+    type.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    type.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
+    RegisterClassW(&type);
+    const HWND window = CreateWindowExW(0, CLASS_NAME, L"Anno 1404 Warenrechner Client", WS_OVERLAPPEDWINDOW & ~WS_THICKFRAME & ~WS_MAXIMIZEBOX,
+                                        CW_USEDEFAULT, CW_USEDEFAULT, 460, 330, nullptr, nullptr, instance, nullptr);
+    ShowWindow(window, show);
+
+    MSG message = {};
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        if (IsDialogMessageW(window, &message)) continue;   // Tab and Enter
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    ExitProcess(0);     // the server may still be answering, so nothing is cleaned up under its feet
 }
