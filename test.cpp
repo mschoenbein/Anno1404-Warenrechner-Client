@@ -131,6 +131,31 @@ static void games() {
         check(bits + "refuses numbers that do not add up", game.snapshot().status == Status::UnsupportedVersion);
 
         game.loadSavegame(0);
+        game.put32(game.world + game.total + 32 * 8, uint32_t(-5));
+        game.put32(game.world + game.total + 32 * 9, 1110 + 4926 + 5);
+        check(bits + "refuses negative numbers", game.snapshot().status == Status::UnsupportedVersion);
+
+        // Another savegame with another active player is loaded between two reads
+        game.loadSavegame(0);
+        const uint64_t next = 0xC0000000;
+        game.regions[next] = game.regions[game.world];
+        game.put32(next + game.total + 32 * 8 + 4, 700);
+        game.put32(next + game.total + 4, 3114 - 120 + 700);
+        Layout at;
+        Snapshot switching;
+        findLayout(game.reader(), game.base, "", at);
+        const Read read = [&game, next](uint64_t address, void* to, size_t size) {
+            const bool ok = game.reader()(address, to, size);
+            if (address == game.session) {
+                game.put(game.session, &next, game.pointer);
+                game.put32(game.active + game.player, 1);
+            }
+            return ok;
+        };
+        switching.status = readResidents(read, at, switching.residents);
+        check(bits + "does not mix two savegames", equal(switching, {299, 700, 495, 1500, 0, 150, 550}));
+
+        game.loadSavegame(0);
         const uint64_t none = 0;
         game.put(game.session, &none, game.pointer);
         check(bits + "main menu means no savegame", game.snapshot().status == Status::NoSavegame);

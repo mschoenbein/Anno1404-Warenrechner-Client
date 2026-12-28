@@ -8,6 +8,7 @@
 #include <cstring>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Copies memory of the game, false if it is not readable
@@ -93,17 +94,24 @@ inline bool findLayout(const Read& read, uint64_t base, const std::string& versi
 }
 
 inline Status readResidents(const Read& read, const Layout& at, int (&residents)[7]) {
-    for (int attempt = 0; attempt < 3; attempt++) {
+    // Address of the loaded world and number of the active player, -1 without a savegame: the pointers are 0 then
+    const auto loaded = [&read, &at] {
         uint64_t world = 0, manager = 0;
-        int32_t player = 0, table[12][8];
-        // Without a savegame the pointers are 0, and nothing is readable there
-        if (!read(at.session, &world, at.pointer)) return Status::NoSavegame;
-        if (at.manager && (!read(at.manager, &manager, at.pointer) || !read(manager + at.active, &player, 4))) return Status::NoSavegame;
-        if (player < 0 || player > 7 || !read(world + at.total, table, sizeof table)) return Status::NoSavegame;
-        int64_t sum = 0;
+        int32_t player = 0;
+        const bool ok = read(at.session, &world, at.pointer) &&
+                        (!at.manager || (read(at.manager, &manager, at.pointer) && read(manager + at.active, &player, 4)));
+        return std::make_pair(world, ok ? player : -1);
+    };
+    for (int attempt = 0; attempt < 3; attempt++) {
+        const auto now = loaded();
+        const int32_t player = now.second;
+        uint32_t table[12][8];
+        if (player < 0 || player > 7 || !read(now.first + at.total, table, sizeof table)) return Status::NoSavegame;
+        uint64_t sum = 0;       // unsigned, so negative numbers never add up
         for (int row = 1; row < 12; row++) sum += table[row][player];
-        if (sum != table[0][player]) continue;      // the game changed it right now, or this is not the table
-        for (int i = 0; i < 7; i++) residents[i] = table[LEVELS[i].number + 1][player];
+        // The game changed the numbers or loaded another savegame right now, or this is not the table
+        if (sum != table[0][player] || loaded() != now) continue;
+        for (int i = 0; i < 7; i++) residents[i] = int(table[LEVELS[i].number + 1][player]);
         return Status::Ok;
     }
     return Status::UnsupportedVersion;
