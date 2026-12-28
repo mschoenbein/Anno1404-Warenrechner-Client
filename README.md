@@ -6,7 +6,7 @@ Kleines Windows-Programm, das die Einwohnerzahlen aus dem laufenden Spiel liest.
 
 ## Benutzung
 
-1. [Client herunterladen](https://github.com/mschoenbein/Warenrechner-Client-Venedig-History-Edition/releases/latest) und starten. Eine Installation ist nicht nötig.
+1. [Client herunterladen](https://github.com/mschoenbein/Anno1404-Warenrechner-Client/releases/latest) und starten. Eine Installation ist nicht nötig.
 2. Anno 1404 starten und einen Spielstand laden.
 3. Im [Warenrechner](https://www.anno1404-rechner.de) auf „Aus dem Spiel laden“ klicken. Beim ersten Mal fragt der Browser, ob die Seite auf andere Apps und Dienste auf diesem Gerät zugreifen darf. Bitte zulassen.
 
