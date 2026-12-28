@@ -23,7 +23,7 @@ Der Client erkennt das Spiel selbst.
 | Anno 1404 Venedig | 2.01.5010, 2.00.5008 |
 | Anno 1404 | 1.03.3650, 1.02.2619 |
 
-Für 2.00.5008 und 1.02.2619 nutzt der Client die Adressen der früheren Clients. Er zeigt dort immer den ersten Spieler, das ist im Einzelspiel der eigene. Mit diesen beiden Versionen ist er nicht getestet.
+Bei 2.00.5008 und 1.02.2619 zeigt der Client immer den ersten Spieler, das ist im Einzelspiel der eigene. Mit diesen beiden Versionen ist er nicht getestet.
 
 ## Was das Programm tut
 
