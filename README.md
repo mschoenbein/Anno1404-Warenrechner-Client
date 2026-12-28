@@ -2,6 +2,8 @@
 
 Kleines Windows-Programm, das die Einwohnerzahlen aus dem laufenden Spiel liest. Der Warenrechner auf https://www.anno1404-rechner.de holt sie auf Knopfdruck ab.
 
+![Fenster des Clients mit den Einwohnern aus dem Spiel](Anno1404ClientHistoryEdition.png)
+
 ## Benutzung
 
 1. [Client herunterladen](https://github.com/mschoenbein/Warenrechner-Client-Venedig-History-Edition/releases/latest) und starten. Eine Installation ist nicht nötig.
