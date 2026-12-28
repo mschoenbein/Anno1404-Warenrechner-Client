@@ -122,6 +122,8 @@ static void games() {
         check(bits + "only zeros mean that the game is still loading", game.snapshot().status == Status::NoSavegame);
         game.loadSavegame(0);
         check(bits + "reads all seven levels", equal(game.snapshot(), {823, 4926, 1110, 1675, 1520, 465, 1225}));
+        game.put32(game.world + game.total + 32, 1509);
+        check(bits + "the total does not include outlaws", equal(game.snapshot(), {823, 4926, 1110, 1675, 1520, 465, 1225}));
         game.loadSavegame(1);
         check(bits + "reads the active player", equal(game.snapshot(), {299, 120, 495, 1500, 0, 150, 550}));
         game.put32(game.active + game.player, 8);

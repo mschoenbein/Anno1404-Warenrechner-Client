@@ -108,7 +108,7 @@ inline Status readResidents(const Read& read, const Layout& at, int (&residents)
         uint32_t table[12][8];
         if (player < 0 || player > 7 || !read(now.first + at.total, table, sizeof table)) return Status::NoSavegame;
         uint64_t sum = 0;       // unsigned, so negative numbers never add up
-        for (int row = 1; row < 12; row++) sum += table[row][player];
+        for (int row = 2; row < 12; row++) sum += table[row][player];   // the game leaves the outlaws in row 1 out of the total
         // The game changed the numbers or loaded another savegame right now, or this is not the table
         if (sum != table[0][player] || loaded() != now) continue;
         if (!sum) return Status::NoSavegame;    // the table is empty while the game loads a savegame, 14 s with a big one
