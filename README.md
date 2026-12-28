@@ -33,7 +33,7 @@ Für 2.00.5008 und 1.02.2619 nutzt der Client die Adressen der früheren Clients
 
 ## Selbst bauen
 
-`Warenrechner Client Venedig History Edition.sln` in Visual Studio 2022 öffnen, `Release` und `x64` wählen, fertig ist eine einzelne EXE ohne weitere Dateien. GitHub Actions baut und testet jeden Stand.
+`Anno1404WarenrechnerClient.sln` in Visual Studio 2022 öffnen, `Release` und `x64` wählen, fertig ist eine einzelne EXE ohne weitere Dateien. GitHub Actions baut und testet jeden Stand.
 
 `anno.h` findet die Zahlen und beantwortet die Anfragen, `main.cpp` enthält Fenster, Prozesssuche und Server. Die Tests zu `anno.h` laufen auch ohne Windows:
 
