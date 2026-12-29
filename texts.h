@@ -1,0 +1,98 @@
+// What the window says, in the languages of the website
+#pragma once
+
+struct Texts {
+    int language;   // primary language identifier of Windows
+    const wchar_t *copy, *copied, *busy, *notRunning, *administrator, *unsupported, *noSavegame, *ready, *portInUse, *venice;
+    const wchar_t* residents[7];    // in the order of LEVELS
+};
+
+const Texts TEXTS[] = {
+    {0x09, L"Copy the numbers to the clipboard", L"Copied", L"Clipboard is busy, please try again",
+     L"Anno 1404 is not running.\r\n\r\nStart the game and load a savegame.",
+     L"Anno 1404 is running as administrator.\r\n\r\nClose this program and run it as administrator, too.",
+     L"This version is not supported.",
+     L"There are no inhabitants yet. Load a savegame or start a new game.",
+     L"anno1404-rechner.de can fetch these numbers now.",
+     L"Port 14041 is in use, so anno1404-rechner.de cannot fetch these numbers. Copying still works.",
+     L"Venice", {L"Beggars", L"Peasants", L"Citizens", L"Patricians", L"Noblemen", L"Nomads", L"Envoys"}},
+    {0x07, L"Bewohner in die Zwischenablage kopieren", L"Kopiert", L"Zwischenablage belegt, bitte noch einmal",
+     L"Anno 1404 läuft nicht.\r\n\r\nStarte das Spiel und lade einen Spielstand.",
+     L"Anno 1404 läuft als Administrator.\r\n\r\nSchließe dieses Programm und starte es auch als Administrator.",
+     L"Diese Version wird nicht unterstützt.",
+     L"Es gibt noch keine Einwohner. Lade einen Spielstand oder beginne ein neues Spiel.",
+     L"anno1404-rechner.de kann diese Zahlen jetzt abrufen.",
+     L"Port 14041 ist belegt, anno1404-rechner.de kann diese Zahlen nicht abrufen. Kopieren geht trotzdem.",
+     L"Venedig", {L"Bettler", L"Bauern", L"Bürger", L"Patrizier", L"Adlige", L"Nomaden", L"Gesandte"}},
+    {0x0C, L"Copier le nombre d'habitants dans le presse-papiers", L"Copié", L"Presse-papiers occupé, veuillez réessayer",
+     L"Anno 1404 n'est pas lancé.\r\n\r\nLancez le jeu et chargez une sauvegarde.",
+     L"Anno 1404 est exécuté en tant qu'administrateur.\r\n\r\nFermez ce programme et exécutez-le aussi en tant qu'administrateur.",
+     L"Cette version n'est pas prise en charge.",
+     L"Il n'y a pas encore d'habitants. Chargez une sauvegarde ou commencez une nouvelle partie.",
+     L"anno1404-rechner.de peut maintenant récupérer ces chiffres.",
+     L"Le port 14041 est déjà utilisé, anno1404-rechner.de ne peut pas récupérer ces chiffres. La copie fonctionne quand même.",
+     L"Venise", {L"Mendiants", L"Paysans", L"Citoyens", L"Patriciens", L"Nobles", L"Nomades", L"Émissaires"}},
+    {0x19, L"Скопировать число жителей в буфер обмена", L"Скопировано", L"Буфер обмена занят, попробуйте ещё раз",
+     L"Anno 1404 не запущена.\r\n\r\nЗапустите игру и загрузите сохранение.",
+     L"Anno 1404 запущена от имени администратора.\r\n\r\nЗакройте эту программу и тоже запустите её от имени администратора.",
+     L"Эта версия не поддерживается.",
+     L"Жителей пока нет. Загрузите сохранение или начните новую игру.",
+     L"anno1404-rechner.de теперь может получить эти числа.",
+     L"Порт 14041 занят, поэтому anno1404-rechner.de не может получить эти числа. Копирование всё равно работает.",
+     L"Венеция", {L"Нищие", L"Крестьяне", L"Горожане", L"Патриции", L"Дворяне", L"Кочевники", L"Посланники"}},
+    {0x15, L"Skopiuj liczbę mieszkańców do schowka", L"Skopiowano", L"Schowek jest zajęty, spróbuj ponownie",
+     L"Anno 1404 nie jest uruchomione.\r\n\r\nUruchom grę i wczytaj zapis gry.",
+     L"Anno 1404 jest uruchomione jako administrator.\r\n\r\nZamknij ten program i uruchom go również jako administrator.",
+     L"Ta wersja nie jest obsługiwana.",
+     L"Nie ma jeszcze mieszkańców. Wczytaj zapis gry lub rozpocznij nową grę.",
+     L"anno1404-rechner.de może teraz pobrać te liczby.",
+     L"Port 14041 jest zajęty, więc anno1404-rechner.de nie może pobrać tych liczb. Kopiowanie nadal działa.",
+     L"Wenecja", {L"Żebracy", L"Wieśniacy", L"Mieszczanie", L"Patrycjusze", L"Arystokraci", L"Nomadzi", L"Arabscy osadnicy"}},
+    {0x0A, L"Copiar el número de habitantes al portapapeles", L"Copiado", L"Portapapeles ocupado, inténtalo de nuevo",
+     L"Anno 1404 no se está ejecutando.\r\n\r\nInicia el juego y carga una partida guardada.",
+     L"Anno 1404 se está ejecutando como administrador.\r\n\r\nCierra este programa y ejecútalo también como administrador.",
+     L"Esta versión no es compatible.",
+     L"Todavía no hay habitantes. Carga una partida guardada o empieza una nueva partida.",
+     L"anno1404-rechner.de ya puede obtener estos números.",
+     L"El puerto 14041 está en uso, así que anno1404-rechner.de no puede obtener estos números. Copiar sigue funcionando.",
+     L"Venecia", {L"Mendigos", L"Campesinos", L"Ciudadanos", L"Patricios", L"Nobles", L"Nómadas", L"Enviados"}},
+    {0x05, L"Zkopírovat počet obyvatel do schránky", L"Zkopírováno", L"Schránka je obsazená, zkuste to znovu",
+     L"Anno 1404 neběží.\r\n\r\nSpusťte hru a načtěte uloženou hru.",
+     L"Anno 1404 běží jako správce.\r\n\r\nZavřete tento program a spusťte ho také jako správce.",
+     L"Tato verze není podporována.",
+     L"Zatím nejsou žádní obyvatelé. Načtěte uloženou hru nebo začněte novou hru.",
+     L"anno1404-rechner.de nyní může tato čísla načíst.",
+     L"Port 14041 je obsazený, takže anno1404-rechner.de tato čísla nemůže načíst. Kopírování ale stále funguje.",
+     L"Benátky", {L"Žebráci", L"Poddaní", L"Občané", L"Patricijové", L"Šlechtici", L"Nomádi", L"Velvyslanci"}},
+    {0x10, L"Copia il numero di abitanti negli appunti", L"Copiato", L"Appunti occupati, riprova",
+     L"Anno 1404 non è in esecuzione.\r\n\r\nAvvia il gioco e carica un salvataggio.",
+     L"Anno 1404 è in esecuzione come amministratore.\r\n\r\nChiudi questo programma ed eseguilo a sua volta come amministratore.",
+     L"Questa versione non è supportata.",
+     L"Non ci sono ancora abitanti. Carica un salvataggio o inizia una nuova partita.",
+     L"anno1404-rechner.de ora può recuperare questi numeri.",
+     L"La porta 14041 è già in uso, quindi anno1404-rechner.de non può recuperare questi numeri. La copia funziona comunque.",
+     L"Venezia", {L"Mendicanti", L"Contadini", L"Cittadini", L"Patrizi", L"Nobili", L"Nomadi", L"Messi"}},
+    {0x13, L"Kopieer het aantal inwoners naar het klembord", L"Gekopieerd", L"Klembord is in gebruik, probeer het opnieuw",
+     L"Anno 1404 draait niet.\r\n\r\nStart het spel en laad een opgeslagen spel.",
+     L"Anno 1404 draait als administrator.\r\n\r\nSluit dit programma en voer het ook als administrator uit.",
+     L"Deze versie wordt niet ondersteund.",
+     L"Er zijn nog geen inwoners. Laad een opgeslagen spel of begin een nieuw spel.",
+     L"anno1404-rechner.de kan deze aantallen nu ophalen.",
+     L"Poort 14041 is in gebruik, dus anno1404-rechner.de kan deze aantallen niet ophalen. Kopiëren werkt nog steeds.",
+     L"Venice", {L"Bedelaars", L"Boeren", L"Burgers", L"Patriciërs", L"Edelen", L"Nomaden", L"Gezanten"}},
+    {0x22, L"Скопіювати кількість мешканців у буфер обміну", L"Скопійовано", L"Буфер обміну зайнятий, спробуйте ще раз",
+     L"Anno 1404 не запущено.\r\n\r\nЗапустіть гру та завантажте збереження.",
+     L"Anno 1404 запущено від імені адміністратора.\r\n\r\nЗакрийте цю програму й також запустіть її від імені адміністратора.",
+     L"Ця версія не підтримується.",
+     L"Мешканців ще немає. Завантажте збережену гру або почніть нову.",
+     L"anno1404-rechner.de тепер може отримати ці числа.",
+     L"Порт 14041 зайнятий, тому anno1404-rechner.de не може отримати ці числа. Копіювання все одно працює.",
+     L"Venice", {L"Жебраки", L"Селяни", L"Міщани", L"Патриції", L"Дворяни", L"Кочівники", L"Посланці"}},
+};
+
+// English for every language that is not in the list
+inline const Texts& textsFor(int language) {
+    for (const Texts& texts : TEXTS)
+        if (texts.language == language) return texts;
+    return TEXTS[0];
+}

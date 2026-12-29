@@ -23,6 +23,9 @@
     <ClInclude Include="anno.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
+    <ClInclude Include="texts.h">
+      <Filter>Headerdateien</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="app.rc">

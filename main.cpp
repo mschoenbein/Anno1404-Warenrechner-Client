@@ -10,6 +10,7 @@
 #include <thread>
 
 #include "anno.h"
+#include "texts.h"
 
 #pragma comment(lib, "ws2_32")
 #pragma comment(lib, "version")
@@ -27,10 +28,7 @@ const struct { const wchar_t* program; const char* name; } GAMES[] = {
     {L"Anno4.exe", "Anno 1404"},
 };
 
-const wchar_t* say(const wchar_t* german, const wchar_t* english) {
-    static const bool isGerman = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN;
-    return isGerman ? german : english;
-}
+const Texts& SAY = textsFor(PRIMARYLANGID(GetUserDefaultUILanguage()));
 
 // "2.01.5010" out of the properties of a program file, written like in the game
 std::string fileVersion(const wchar_t* path) {
@@ -164,29 +162,18 @@ bool copyToClipboard(HWND window, const std::string& text) {
 }
 
 std::wstring describe(const Snapshot& s, bool serving) {
-    const std::wstring game(s.game.begin(), s.game.end());
+    std::wstring game(s.game.begin(), s.game.end());
+    if (const size_t at = game.find(L"Venedig"); at != std::wstring::npos) game.replace(at, 7, SAY.venice);
+    game += L"\r\n\r\n";
     switch (s.status) {
-    case Status::GameNotRunning:
-        return say(L"Anno 1404 läuft nicht.\r\n\r\nStarte das Spiel und lade einen Spielstand.",
-                   L"Anno 1404 is not running.\r\n\r\nStart the game and load a savegame.");
-    case Status::AccessDenied:
-        return say(L"Anno 1404 läuft als Administrator.\r\n\r\nSchließe dieses Programm und starte es auch als Administrator.",
-                   L"Anno 1404 is running as administrator.\r\n\r\nClose this program and run it as administrator, too.");
-    case Status::UnsupportedVersion:
-        return game + say(L"\r\n\r\nDiese Version wird nicht unterstützt.", L"\r\n\r\nThis version is not supported.");
-    case Status::NoSavegame:
-        return game + say(L"\r\n\r\nEs gibt noch keine Einwohner. Lade einen Spielstand oder beginne ein neues Spiel.",
-                          L"\r\n\r\nThere are no inhabitants yet. Load a savegame or start a new game.");
-    case Status::Ok:
-        break;
+    case Status::GameNotRunning: return SAY.notRunning;
+    case Status::AccessDenied: return SAY.administrator;
+    case Status::UnsupportedVersion: return game + SAY.unsupported;
+    case Status::NoSavegame: return game + SAY.noSavegame;
+    case Status::Ok: break;
     }
-    const wchar_t* names[] = {say(L"Bettler", L"Beggars"), say(L"Bauern", L"Peasants"), say(L"Bürger", L"Citizens"), say(L"Patrizier", L"Patricians"),
-                              say(L"Adlige", L"Noblemen"), say(L"Nomaden", L"Nomads"), say(L"Gesandte", L"Envoys")};
-    std::wstring text = game + L"\r\n\r\n";
-    for (int i = 0; i < 7; i++) text += std::wstring(names[i]) + L":\t" + std::to_wstring(s.residents[i]) + L"\r\n";
-    return text + (serving ? say(L"\r\nanno1404-rechner.de kann diese Zahlen jetzt abrufen.", L"\r\nanno1404-rechner.de can fetch these numbers now.")
-                           : say(L"\r\nPort 14041 ist belegt, anno1404-rechner.de kann diese Zahlen nicht abrufen. Kopieren geht trotzdem.",
-                                 L"\r\nPort 14041 is in use, so anno1404-rechner.de cannot fetch these numbers. Copying still works."));
+    for (int i = 0; i < 7; i++) game += SAY.residents[i] + (L":\t" + std::to_wstring(s.residents[i])) + L"\r\n";
+    return game + L"\r\n" + (serving ? SAY.ready : SAY.portInUse);
 }
 
 LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -194,7 +181,6 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
     static bool serving;
     static Snapshot latest;
     static std::wstring shown;
-    const wchar_t* copyLabel = say(L"Bewohner in die Zwischenablage kopieren", L"Copy the numbers to the clipboard");
 
     switch (message) {
     case WM_CREATE: {
@@ -206,7 +192,7 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
         RECT area;
         GetClientRect(window, &area);
         const int gap = px(16), width = area.right - 2 * gap;
-        button = CreateWindowExW(0, L"BUTTON", copyLabel, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+        button = CreateWindowExW(0, L"BUTTON", SAY.copy, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
                                  gap, gap, width, px(32), window, reinterpret_cast<HMENU>(IDOK), nullptr, nullptr);
         text = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", nullptr, WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_MULTILINE | ES_READONLY,
                                gap, gap + px(44), width, area.bottom - 2 * gap - px(44), window, nullptr, nullptr, nullptr);
@@ -216,7 +202,7 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
         const HFONT font = CreateFontIndirectW(&metrics.lfMessageFont);
         for (const HWND control : {button, text}) SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
 
-        const UINT column = 60;
+        const UINT column = 75;
         SendMessageW(text, EM_SETTABSTOPS, 1, reinterpret_cast<LPARAM>(&column));
 
         const SOCKET listener = listenLocally();
@@ -229,7 +215,7 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
     case WM_TIMER:
         if (wParam == COPIED) {
             KillTimer(window, COPIED);
-            SetWindowTextW(button, copyLabel);
+            SetWindowTextW(button, SAY.copy);
             return 0;
         }
         latest = readGame();
@@ -241,8 +227,7 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
         return 0;
     case WM_COMMAND:
         if (LOWORD(wParam) == IDOK && latest.status == Status::Ok) {
-            SetWindowTextW(button, copyToClipboard(window, clipboardText(latest)) ? say(L"Kopiert", L"Copied")
-                                                                                  : say(L"Zwischenablage belegt, bitte noch einmal", L"Clipboard is busy, please try again"));
+            SetWindowTextW(button, copyToClipboard(window, clipboardText(latest)) ? SAY.copied : SAY.busy);
             SetTimer(window, COPIED, 1500, nullptr);
         }
         return 0;

@@ -1,6 +1,7 @@
 // Runs on every system: c++ -std=c++17 test.cpp -o test && ./test
 // With paths of Anno4.exe, Addon.exe, Anno1404.exe or Anno1404Addon.exe it also checks the real games.
 #include "anno.h"
+#include "texts.h"
 
 #include <cstdio>
 #include <fstream>
@@ -210,6 +211,18 @@ static void texts() {
     }
 }
 
+static void languages() {
+    const std::pair<const char*, int> known[] = {{"German", 0x07}, {"English", 0x09}, {"French", 0x0C}, {"Russian", 0x19}, {"Polish", 0x15},
+                                                 {"Spanish", 0x0A}, {"Czech", 0x05}, {"Italian", 0x10}, {"Dutch", 0x13}, {"Ukrainian", 0x22}};
+    for (const auto& k : known) {
+        const Texts& t = textsFor(k.second);
+        std::vector<const wchar_t*> all = {t.copy, t.copied, t.busy, t.notRunning, t.administrator, t.unsupported, t.noSavegame, t.ready, t.portInUse, t.venice};
+        all.insert(all.end(), t.residents, t.residents + 7);
+        check(std::string("complete in ") + k.first, t.language == k.second && std::all_of(all.begin(), all.end(), [](const wchar_t* text) { return text && *text; }));
+    }
+    check("English for every other language", textsFor(0x11).language == 0x09);
+}
+
 static void server() {
     int reads = 0;
     const auto read = [&reads] { reads++; Snapshot s; s.status = Status::NoSavegame; return s; };
@@ -269,6 +282,7 @@ int main(int count, char** paths) {
     games();
     oldPatchLevels();
     texts();
+    languages();
     server();
     for (int i = 1; i < count; i++) realGame(paths[i]);
     printf(failed ? "%d FAILED\n" : "all ok\n", failed);

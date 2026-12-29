@@ -12,6 +12,8 @@ Kleines Windows-Programm, das die Einwohnerzahlen aus dem laufenden Spiel liest.
 
 Es geht auch ohne diese Erlaubnis: im Client auf „Bewohner in die Zwischenablage kopieren“ klicken, im Warenrechner auf „Importieren“, einfügen und auf „Übernehmen“ klicken.
 
+Der Client spricht die Sprache von Windows: Deutsch, Englisch, Französisch, Russisch, Polnisch, Spanisch, Tschechisch, Italienisch, Niederländisch oder Ukrainisch, sonst Englisch.
+
 ## Unterstützte Versionen
 
 Der Client erkennt das Spiel selbst.
@@ -35,7 +37,7 @@ Bei 2.00.5008 und 1.02.2619 zeigt der Client immer den ersten Spieler, das ist i
 
 `Anno1404WarenrechnerClient.sln` in Visual Studio 2022 öffnen, `Release` und `x64` wählen, fertig ist eine einzelne EXE ohne weitere Dateien. GitHub Actions baut und testet jeden Stand.
 
-`anno.h` findet die Zahlen und beantwortet die Anfragen, `main.cpp` enthält Fenster, Prozesssuche und Server. Die Tests zu `anno.h` laufen auch ohne Windows:
+`anno.h` findet die Zahlen und beantwortet die Anfragen, `main.cpp` enthält Fenster, Prozesssuche und Server. Die Texte stehen in `texts.h`. Die Tests zu `anno.h` laufen auch ohne Windows:
 
 ```bash
 clang++ -std=c++17 test.cpp -o test && ./test
